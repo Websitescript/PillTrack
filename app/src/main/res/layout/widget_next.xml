@@ -1,46 +1,86 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Whole 2x1 cell is the tap target. The visible card is ~62% of the cell height, centred,
+  which is the same height as the realme Buds / battery widgets (about 141 px next to a 228 px cell).
+  Only RemoteViews-safe views are used (FrameLayout spacers, LinearLayout, TextView, ImageView).
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/w_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingEnd="10dp">
+    android:orientation="vertical"
+    android:weightSum="100">
 
-    <ImageView
-        android:layout_width="26dp"
-        android:layout_height="26dp"
-        android:contentDescription="@null"
-        android:src="@drawable/ic_widget_pill" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="19" />
 
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginStart="0.5dp"
+        android:layout_marginEnd="0.5dp"
+        android:layout_weight="62"
+        android:background="@drawable/widget_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp">
 
-        <TextView
-            android:id="@+id/w_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Next medicine"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_pill" />
 
-        <TextView
-            android:id="@+id/w_when"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="Tap to open"
-            android:textColor="#B3FFFFFF"
-            android:textSize="12sp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Medicine name: up to 2 lines, text shrinks only as much as needed so the full name shows -->
+            <TextView
+                android:id="@+id/w_name"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1.3"
+                android:autoSizeMaxTextSize="15sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:ellipsize="end"
+                android:gravity="bottom|start"
+                android:maxLines="2"
+                android:text="Next medicine"
+                android:textColor="#FFFFFFFF"
+                android:textStyle="bold" />
+
+            <!-- Date and time -->
+            <TextView
+                android:id="@+id/w_when"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="13sp"
+                android:autoSizeMinTextSize="9sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:ellipsize="end"
+                android:gravity="top|start"
+                android:maxLines="1"
+                android:text="Tap to open"
+                android:textColor="#F2FFFFFF" />
+        </LinearLayout>
     </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="19" />
 </LinearLayout>

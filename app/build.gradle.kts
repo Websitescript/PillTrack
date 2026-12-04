@@ -13,7 +13,7 @@ android {
         targetSdk = 34
         // Minutes since 1970: grows with every build, so Android always sees an upgrade (never a downgrade).
         versionCode = (System.currentTimeMillis() / 60000L).toInt()
-        versionName = "1.4.3"
+        versionName = "1.4.4"
     }
     // Same key on every build => each new APK installs as an update and keeps your data.
     signingConfigs {
