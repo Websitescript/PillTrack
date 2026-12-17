@@ -5,6 +5,10 @@ package com.pilltack.app.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
@@ -86,6 +90,7 @@ fun MenuScreen(nav: NavHostController) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
                 Triple("My Medication", Icons.Filled.Medication, "medicines"),
+                Triple("Voice command", Icons.Filled.Mic, "voice"),
                 Triple("Refill Reminder", Icons.Filled.Inventory2, "refill"),
                 Triple("Notifications & Settings", Icons.Filled.Settings, "settings")
             ).forEach { (t, ic, r) ->
@@ -135,6 +140,21 @@ fun SettingsScreen(nav: NavHostController, repo: Repo) {
     val prefs by repo.prefs.collectAsState(Prefs())
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
+    var pendingRestore by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val json = Backup.export(repo)
+            withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } }
+            android.widget.Toast.makeText(ctx, "Backup saved", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val text = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } }
+            if (text != null && Backup.looksValid(text)) pendingRestore = text
+            else android.widget.Toast.makeText(ctx, "That file is not a PillTrack backup", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     var confirmClear by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     // Re-check system permission state whenever the user returns from system settings.
@@ -229,6 +249,14 @@ fun SettingsScreen(nav: NavHostController, repo: Repo) {
                     }
                 }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Txt("Spoken reminder", T.b3)
+                    Txt("The phone also says the medicine name, dose and \u201Cafter food\u201D out loud when it is time.", T.c2, PT.Grey)
+                }
+                Switch(prefs.speak, { scope.launch { repo.setSpeak(it) } },
+                    colors = SwitchDefaults.colors(checkedTrackColor = PT.Green, checkedThumbColor = Color.White))
+            }
             SoftButton("Test the reminder in 10 seconds") {
                 com.pilltack.app.notify.Reminders.scheduleTest(ctx)
                 android.widget.Toast.makeText(ctx, "Test reminder in 10 seconds. Lock your phone to see the full-screen screen.", android.widget.Toast.LENGTH_LONG).show()
@@ -244,6 +272,8 @@ fun SettingsScreen(nav: NavHostController, repo: Repo) {
             }
 
             Txt("Data", T.b1, modifier = Modifier.padding(top = 8.dp))
+            SoftButton("Back up everything to a file") { exportLauncher.launch("PillTrack-backup-${java.time.LocalDate.now()}.json") }
+            SoftButton("Restore from a backup file") { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
             SoftButton("Export history (CSV)") {
                 scope.launch {
                     val csv = repo.csv()
@@ -254,6 +284,20 @@ fun SettingsScreen(nav: NavHostController, repo: Repo) {
             SoftButton("Clear medication history") { confirmClear = true }
             SoftButton("About PillTrack") { about = true }
         }
+    }
+    pendingRestore?.let { text ->
+        AlertDialog(onDismissRequest = { pendingRestore = null }, containerColor = PT.Dialog,
+            title = { Txt("Restore this backup?", T.h2) },
+            text = { Txt("All medicines and history on this phone will be replaced by the backup. This can't be undone.", T.b3) },
+            confirmButton = { TextButton({
+                pendingRestore = null
+                scope.launch {
+                    val r = try { Backup.import(repo, text) } catch (e: Exception) { null }
+                    android.widget.Toast.makeText(ctx, if (r != null) "Restored ${r.first} medicines" else "Could not read that backup",
+                        android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Restore", color = PT.Red) } },
+            dismissButton = { TextButton({ pendingRestore = null }) { Text("Cancel") } })
     }
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, containerColor = PT.Dialog,
         title = { Txt("Clear all history?", T.h2) },

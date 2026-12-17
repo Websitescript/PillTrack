@@ -99,6 +99,8 @@ fun HomeScreen(nav: NavHostController, repo: Repo) {
             }
             Spacer(Modifier.height(12.dp))
             PrimaryButton("+  Add medicine") { nav.navigate("add?med=-1") }
+            Spacer(Modifier.height(8.dp))
+            SoftButton("Voice command") { nav.navigate("voice") }
             if (upcoming.isNotEmpty()) SectionHeader("Upcoming")
         }
         itemsIndexed(upcoming) { i, s ->

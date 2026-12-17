@@ -33,7 +33,8 @@ object Planner {
     }
 }
 
-fun detailOf(m: Medicine) = m.form + if (m.strength.isNotBlank()) ", ${m.strength}${m.unit}" else ""
+fun detailOf(m: Medicine) = m.form + (if (m.strength.isNotBlank()) ", ${m.strength}${m.unit}" else "") +
+    (if (m.mealNote.isNotBlank()) " \u00B7 ${Fmt.meal(m.mealNote)}" else "")
 
 private val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 

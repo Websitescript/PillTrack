@@ -93,13 +93,17 @@ object Reminders {
     fun scheduleTest(ctx: Context) =
         schedule(ctx, pi(ctx, 9_000_001, TEST_FIRE), System.currentTimeMillis() + 10_000)
 
+    /** Used by the home-screen widget's Taken button. */
+    fun takenIntent(ctx: Context, doseId: Long): PendingIntent = pi(ctx, (7_000_000 + doseId).toInt(), TAKEN, "dose" to doseId)
+
     fun dismiss(ctx: Context, doseId: Long) = NotificationManagerCompat.from(ctx).cancel(doseId.toInt())
 
     private fun allowed(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
         ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun show(ctx: Context, m: Medicine, d: Dose, snoozeMin: Int, h24: Boolean, alarm: Boolean, live: Boolean) =
-        post(ctx, d.id, m.name, "Scheduled time: ${Fmt.time(d.scheduledAt, h24)}", d.scheduledAt, snoozeMin, alarm, live)
+        post(ctx, d.id, m.name, "Scheduled time: ${Fmt.time(d.scheduledAt, h24)}" + (if (m.mealNote.isNotBlank()) "\n" + Fmt.meal(m.mealNote) else ""),
+            d.scheduledAt, snoozeMin, alarm, live)
 
     fun showTest(ctx: Context, snoozeMin: Int, alarm: Boolean, live: Boolean) =
         post(ctx, TEST_ID, "Test medicine", "This is a test reminder", System.currentTimeMillis(), snoozeMin, alarm, live)

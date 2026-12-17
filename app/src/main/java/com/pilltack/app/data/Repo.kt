@@ -13,7 +13,7 @@ import java.time.ZoneId
 
 val Context.store by preferencesDataStore("settings")
 
-data class Prefs(val snooze: Int = 10, val h24: Boolean = false, val notif: Boolean = true, val onboarded: Boolean = false, val alarm: Boolean = true, val live: Boolean = true, val theme: String = "SYSTEM")
+data class Prefs(val snooze: Int = 10, val h24: Boolean = false, val notif: Boolean = true, val onboarded: Boolean = false, val alarm: Boolean = true, val live: Boolean = true, val theme: String = "SYSTEM", val speak: Boolean = true)
 
 class Repo(private val ctx: Context, db: AppDb) {
     private val md = db.meds()
@@ -28,13 +28,14 @@ class Repo(private val ctx: Context, db: AppDb) {
         val ALARM = booleanPreferencesKey("alarm")
         val LIVE = booleanPreferencesKey("live")
         val THEME = stringPreferencesKey("theme")
+        val SPEAK = booleanPreferencesKey("speak")
         const val GRACE = 60 * 60_000L   // a dose not acted on for 1h becomes MISSED
     }
 
     val medicines: Flow<List<Medicine>> = md.all()
     val doses: Flow<List<Dose>> = dd.allFlow()
     val prefs: Flow<Prefs> = ctx.store.data.map {
-        Prefs(it[SNOOZE] ?: 10, it[H24] ?: false, it[NOTIF] ?: true, it[ONB] ?: false, it[ALARM] ?: true, it[LIVE] ?: true, it[THEME] ?: "SYSTEM")
+        Prefs(it[SNOOZE] ?: 10, it[H24] ?: false, it[NOTIF] ?: true, it[ONB] ?: false, it[ALARM] ?: true, it[LIVE] ?: true, it[THEME] ?: "SYSTEM", it[SPEAK] ?: true)
     }
 
     suspend fun prefsNow(): Prefs = prefs.first()
@@ -43,13 +44,21 @@ class Repo(private val ctx: Context, db: AppDb) {
     suspend fun setAlarm(v: Boolean) { ctx.store.edit { it[ALARM] = v } }
     suspend fun setLive(v: Boolean) { ctx.store.edit { it[LIVE] = v } }
     suspend fun setTheme(v: String) { ctx.store.edit { it[THEME] = v } }
+    suspend fun setSpeak(v: Boolean) { ctx.store.edit { it[SPEAK] = v } }
+    suspend fun applyPrefs(snooze: Int, h24: Boolean, notif: Boolean, alarm: Boolean, live: Boolean, theme: String, speak: Boolean) {
+        ctx.store.edit {
+            it[SNOOZE] = snooze; it[H24] = h24; it[NOTIF] = notif; it[ALARM] = alarm; it[LIVE] = live; it[THEME] = theme; it[SPEAK] = speak
+        }
+        updateWidget()
+    }
     suspend fun setNotif(v: Boolean) { ctx.store.edit { it[NOTIF] = v } }
     suspend fun setOnboarded() { ctx.store.edit { it[ONB] = true } }
 
     suspend fun getMed(id: Long): Medicine? = md.get(id)
 
     fun detail(m: Medicine): String =
-        m.form + if (m.strength.isNotBlank()) ", ${m.strength}${m.unit}" else ""
+        m.form + (if (m.strength.isNotBlank()) ", ${m.strength}${m.unit}" else "") +
+            (if (m.mealNote.isNotBlank()) " \u00B7 ${Fmt.meal(m.mealNote)}" else "")
 
     /** Insert or update; always cancels the old alarm and schedules a fresh one. */
     suspend fun save(m: Medicine): Long {
@@ -181,6 +190,19 @@ class Repo(private val ctx: Context, db: AppDb) {
 
     suspend fun clearHistory() { dd.clear() }
 
+    suspend fun snapshot(): Pair<List<Medicine>, List<Dose>> = md.allNow() to dd.allNow()
+
+    /** Replace everything with the given backup data, then re-arm all reminders. */
+    suspend fun restore(meds: List<Medicine>, doses: List<Dose>) {
+        md.allNow().forEach { Reminders.cancel(ctx, it.id) }
+        dd.clear()
+        md.clear()
+        meds.forEach { md.upsert(it) }
+        doses.forEach { dd.upsert(it) }
+        sweep()
+        updateWidget()
+    }
+
     suspend fun csv(): String {
         val f = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         val sb = StringBuilder("Medicine,Details,Scheduled,Status,Taken at\n")
@@ -216,6 +238,6 @@ class Repo(private val ctx: Context, db: AppDb) {
                 dayFmt.format(java.time.Instant.ofEpochMilli(nxt.second).atZone(zone)) + ", " + Fmt.time(nxt.second, h24)
             else -> "No upcoming dose" to "Tap to add a medicine"
         }
-        ids.forEach { mgr.updateAppWidget(it, NextDoseWidget.views(ctx, name, whenText)) }
+        ids.forEach { mgr.updateAppWidget(it, NextDoseWidget.views(ctx, name, whenText, pending?.id)) }
     }
 }

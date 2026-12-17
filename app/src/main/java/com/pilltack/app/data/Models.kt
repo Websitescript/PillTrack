@@ -31,7 +31,8 @@ data class Medicine(
     val status: String = "ACTIVE",        // ACTIVE, PAUSED, COMPLETED
     val pillsLeft: Int = -1,
     val refillAt: Int = -1,
-    val activeFrom: Long                  // millis; schedule counts from here (set on create/edit/reactivate)
+    val activeFrom: Long,                 // millis; schedule counts from here (set on create/edit/reactivate)
+    @ColumnInfo(defaultValue = "''") val mealNote: String = ""   // "", BEFORE_FOOD, AFTER_FOOD, WITH_FOOD, EMPTY
 )
 
 @Entity(tableName = "doses", indices = [Index(value = ["medicineId", "scheduledAt"], unique = true)])
@@ -53,6 +54,8 @@ interface MedicineDao {
     @Query("SELECT * FROM medicines ORDER BY id DESC") fun all(): Flow<List<Medicine>>
     @Query("SELECT * FROM medicines") suspend fun allNow(): List<Medicine>
     @Query("SELECT * FROM medicines WHERE id = :id") suspend fun get(id: Long): Medicine?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(m: Medicine)
+    @Query("DELETE FROM medicines") suspend fun clear()
 }
 
 @Dao
@@ -68,9 +71,10 @@ interface DoseDao {
     @Query("SELECT * FROM doses ORDER BY scheduledAt DESC") fun allFlow(): Flow<List<Dose>>
     @Query("SELECT * FROM doses ORDER BY scheduledAt") suspend fun allNow(): List<Dose>
     @Query("DELETE FROM doses") suspend fun clear()
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(d: Dose)
 }
 
-@Database(entities = [Medicine::class, Dose::class], version = 2, exportSchema = false)
+@Database(entities = [Medicine::class, Dose::class], version = 3, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun meds(): MedicineDao
     abstract fun doses(): DoseDao
@@ -80,5 +84,12 @@ abstract class AppDb : RoomDatabase() {
 val MIGRATION_1_2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE medicines ADD COLUMN intervalDays INTEGER NOT NULL DEFAULT 2")
+    }
+}
+
+/** v2 -> v3: adds the meal note (before / after food). Existing data is kept. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE medicines ADD COLUMN mealNote TEXT NOT NULL DEFAULT ''")
     }
 }

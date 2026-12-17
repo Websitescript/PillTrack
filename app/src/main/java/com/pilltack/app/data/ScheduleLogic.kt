@@ -56,5 +56,12 @@ object Fmt {
     fun time(ms: Long, h24: Boolean, zone: ZoneId = ZoneId.systemDefault()): String =
         p(h24).format(Instant.ofEpochMilli(ms).atZone(zone))
     fun hm(s: String, h24: Boolean): String = LocalTime.parse(s).format(p(h24))
+    fun meal(note: String): String = when (note) {
+        "BEFORE_FOOD" -> "Before food"
+        "AFTER_FOOD" -> "After food"
+        "WITH_FOOD" -> "With food"
+        "EMPTY" -> "Empty stomach"
+        else -> ""
+    }
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
 }

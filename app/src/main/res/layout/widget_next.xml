@@ -31,6 +31,7 @@
         android:paddingBottom="4dp">
 
         <ImageView
+            android:id="@+id/w_icon"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:contentDescription="@null"
@@ -77,6 +78,19 @@
                 android:text="Tap to open"
                 android:textColor="#F2FFFFFF" />
         </LinearLayout>
+
+        <!-- Shown only while a dose is due. One tap marks it as taken. -->
+        <ImageView
+            android:id="@+id/w_taken"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_taken_bg"
+            android:contentDescription="Mark as taken"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_check"
+            android:visibility="gone" />
     </LinearLayout>
 
     <FrameLayout

@@ -43,6 +43,7 @@ class Draft {
     var sched by mutableStateOf("DAILY")
     var weekdays by mutableIntStateOf(0)
     var interval by mutableStateOf("2")
+    var meal by mutableStateOf("")
     val dates = mutableStateListOf<Long>()
     val times = mutableStateListOf("08:00")
     var dose by mutableIntStateOf(1)
@@ -67,7 +68,7 @@ class Draft {
         durationType = if (sched == "DATES" || sched == "AS_NEEDED") "ONGOING" else durType,
         durationDays = days.toIntOrNull() ?: 1, endDate = end, totalDoses = doses.toIntOrNull() ?: 1,
         status = status, pillsLeft = stock.toIntOrNull() ?: -1, refillAt = refillAt.toIntOrNull() ?: -1,
-        activeFrom = System.currentTimeMillis()
+        activeFrom = System.currentTimeMillis(), mealNote = meal
     )
 
     fun validate(): Pair<Int, String>? = when {
@@ -88,7 +89,7 @@ class Draft {
             val common = listOf("Capsule", "Tablet", "Liquid", "Topical", "Cream", "Drops", "Inhaler", "Injection", "Syrup")
             if (m.form in common) form = m.form else { form = "Other"; customForm = m.form }
             cL = m.colorLeft; cR = m.colorRight; cB = m.colorBg
-            sched = m.scheduleType; weekdays = m.weekdays; interval = m.intervalDays.toString()
+            sched = m.scheduleType; weekdays = m.weekdays; interval = m.intervalDays.toString(); meal = m.mealNote
             dates.clear(); dates.addAll(ScheduleLogic.dates(m))
             times.clear(); times.addAll(m.times.split(",").filter { it.isNotBlank() })
             dose = m.doseAmount; start = m.startDate; durType = m.durationType
@@ -260,6 +261,12 @@ private val dayLabels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         "DATES" -> MultiDates(d.dates)
     }
     if (d.sched == "DAILY" || d.sched == "WEEKDAYS" || d.sched == "INTERVAL") { Spacer(Modifier.height(16.dp)); DateRow("Start date", d.start) { d.start = it } }
+    Spacer(Modifier.height(16.dp))
+    Txt("Take it", T.b2, modifier = Modifier.padding(bottom = 8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("" to "Any time", "BEFORE_FOOD" to "Before food", "AFTER_FOOD" to "After food",
+            "WITH_FOOD" to "With food", "EMPTY" to "Empty stomach").forEach { (k, l) -> Chip(l, d.meal == k) { d.meal = k } }
+    }
 }
 
 @Composable private fun StepTimes(d: Draft, h24: Boolean) {

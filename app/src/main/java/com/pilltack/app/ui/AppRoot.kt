@@ -14,7 +14,7 @@ import androidx.navigation.navArgument
 import com.pilltack.app.data.Repo
 
 @Composable
-fun AppRoot(repo: Repo) {
+fun AppRoot(repo: Repo, startVoice: Boolean = false, onVoiceHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: ""
     val tabs = listOf(
@@ -24,6 +24,12 @@ fun AppRoot(repo: Repo) {
         BarTab("cal", "calendar", "Calendar", Icons.Filled.CalendarMonth),
         BarTab("hist", "history?med=-1", "History", Icons.Filled.History)
     )
+    LaunchedEffect(startVoice, route) {
+        if (startVoice && route != "" && route != "splash" && route != "onboarding" && route != "voice") {
+            onVoiceHandled()
+            nav.navigate("voice")
+        }
+    }
     val showBar = route == "home" || route == "calendar" || route.startsWith("history") || route == "medicines"
     val onBrand = route == "" || route == "splash" || route == "onboarding"
     SystemBars(if (onBrand) PT.Brand else PT.Bg, if (onBrand) PT.Brand else PT.Bg, lightBg = !onBrand && !PT.dark)
@@ -63,6 +69,7 @@ fun AppRoot(repo: Repo) {
             composable("menu") { MenuScreen(nav) }
             composable("settings") { SettingsScreen(nav, repo) }
             composable("success") { SuccessScreen(nav) }
+            composable("voice") { VoiceScreen(nav, repo) }
         }
     }
 }
