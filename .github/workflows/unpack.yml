@@ -5,7 +5,6 @@ on:
     paths: ['*.zip']
 permissions:
   contents: write
-  actions: write
 jobs:
   unpack:
     runs-on: ubuntu-latest
@@ -15,9 +14,8 @@ jobs:
         run: |
           ZIP=$(find . -maxdepth 1 -name '*.zip' -printf '%T@ %p\n' | sort -nr | head -1 | cut -d' ' -f2-)
           if [ -z "$ZIP" ]; then
-            echo "No .zip file found in the repo's main folder. Upload PillTrack.zip first (Add file > Upload files), then run again."
-            echo "Files here:"; ls -la
-            exit 1
+            echo "No .zip in the repo's main folder, so nothing to unpack. The current code will be built."
+            exit 0
           fi
           echo "Unpacking: $ZIP"
           unzip -oq "$ZIP" -d _unz
@@ -32,7 +30,36 @@ jobs:
           git add -A
           git commit -m "Update PillTrack from zip" || echo "Nothing to commit"
           git push
-      - name: Start the APK build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run "Build APK" --ref "${{ github.ref_name }}"
+
+  build:
+    needs: unpack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: Accept Android SDK licenses
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo mkdir -p "$SDK/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" | sudo tee "$SDK/licenses/android-sdk-license" > /dev/null
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" | sudo tee "$SDK/licenses/android-sdk-preview-license" > /dev/null
+          echo "sdk.dir=$SDK" > local.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Build the APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+      - name: Show the errors (copy these)
+        if: failure()
+        run: |
+          grep -nE "^e: |error:|What went wrong|Could not |FAILED" -A3 build.log | head -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: build-log, path: build.log }
+      - uses: actions/upload-artifact@v4
+        with: { name: PillTrack-debug-apk, path: app/build/outputs/apk/debug/*.apk }
